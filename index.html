@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نظام المبيعات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ===================== LOGIN / SIGN UP ===================== -->
+<div id="authScreen" class="auth-screen" style="display:none">
+  <div class="auth-box">
+    <h1 class="brand">نظام المبيعات</h1>
+    <div class="auth-tabs">
+      <button type="button" class="auth-tab-btn active" data-auth-tab="login">تسجيل الدخول</button>
+      <button type="button" class="auth-tab-btn" data-auth-tab="signup">حساب جديد</button>
+    </div>
+    <div id="authError" class="auth-error" style="display:none"></div>
+
+    <div id="loginPane">
+      <div class="field"><label>رقم الهاتف</label>
+        <input type="tel" id="loginPhone" dir="ltr" placeholder="+962791234567"></div>
+      <div class="field"><label>كلمة المرور</label>
+        <input type="password" id="loginPassword"></div>
+      <button type="button" id="loginBtn" class="btn-primary">دخول</button>
+    </div>
+
+    <div id="signupPane" style="display:none">
+      <div class="field"><label>الاسم</label>
+        <input type="text" id="signupName"></div>
+      <div class="field"><label>رقم الهاتف</label>
+        <input type="tel" id="signupPhone" dir="ltr" placeholder="+962791234567"></div>
+      <div class="field"><label>كلمة المرور (6 أحرف على الأقل)</label>
+        <input type="password" id="signupPassword"></div>
+      <button type="button" id="signupBtn" class="btn-primary">إنشاء الحساب</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== MAIN APP ===================== -->
+<div id="appScreen" style="display:none">
+  <header class="topbar">
+    <div>
+      <div class="acc-name" id="accountName"></div>
+      <div class="acc-role" id="accountRole"></div>
+    </div>
+    <button type="button" id="logoutBtn" class="mini-btn">خروج</button>
+  </header>
+
+  <nav class="tabs">
+    <button type="button" class="tab-btn active" data-tab="order">طلب جديد</button>
+    <button type="button" class="tab-btn" data-tab="dashboard">الطلبات <span class="count-badge" id="orderCountBadge">0</span></button>
+    <button type="button" class="tab-btn" data-tab="clients">العملاء</button>
+    <button type="button" class="tab-btn" data-tab="users" id="usersTabBtn" style="display:none">المستخدمون</button>
+  </nav>
+
+  <main class="container">
+
+    <!-- ================= NEW ORDER ================= -->
+    <section id="view-order">
+      <div class="target-card-slot"></div>
+
+      <div id="editBanner" class="edit-banner" style="display:none">أنت تعدّل طلباً موجوداً</div>
+
+      <div class="panel">
+        <h2>بيانات العميل</h2>
+
+        <div class="field">
+          <label>اختيار عميل مسجّل</label>
+          <select id="clientSelect"><option value="">— عميل جديد / إدخال يدوي —</option></select>
+        </div>
+
+        <div class="field">
+          <label>رقم الهاتف (بالصيغة الدولية) *</label>
+          <input type="tel" id="clientPhone" dir="ltr" maxlength="16" placeholder="+962791234567">
+          <div id="clientDupNote" class="phone-note" style="display:none"></div>
+          <div id="autofillNote" class="phone-note ok" style="display:none">تم ملء بيانات العميل من طلب سابق</div>
+        </div>
+
+        <div class="field">
+          <label>اسم العميل *</label>
+          <input type="text" id="clientName">
+        </div>
+
+        <div class="field">
+          <label>نوع النشاط *</label>
+          <div class="radio-group">
+            <label class="radio-opt"><input type="radio" name="businessType" value="محل تجاري"> محل تجاري</label>
+            <label class="radio-opt"><input type="radio" name="businessType" value="مقاول"> مقاول</label>
+            <label class="radio-opt"><input type="radio" name="businessType" value="شركة"> شركة</label>
+            <label class="radio-opt"><input type="radio" name="businessType" value="مشروع"> مشروع</label>
+            <label class="radio-opt"><input type="radio" name="businessType" value="فرد"> فرد</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>المحافظة *</label>
+          <select id="clientGovernorate"></select>
+        </div>
+        <div class="field">
+          <label>تفاصيل الموقع</label>
+          <input type="text" id="clientLocationDetail" placeholder="المنطقة، الشارع، أقرب معلم">
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>التسليم</h2>
+        <div class="field">
+          <label>موقع التسليم</label>
+          <input type="text" id="deliveryLocation" placeholder="العنوان بالتفصيل أو رابط الموقع">
+          <button type="button" id="useGpsBtn" class="mini-btn">📍 استخدم موقعي الحالي</button>
+        </div>
+        <div class="field">
+          <label>تاريخ التسليم *</label>
+          <input type="date" id="deliveryDate">
+        </div>
+        <div class="field">
+          <label>الوقت المفضل</label>
+          <select id="deliveryWindow">
+            <option value="">غير محدد</option>
+            <option value="صباحاً (8-12)">صباحاً (8-12)</option>
+            <option value="ظهراً (12-4)">ظهراً (12-4)</option>
+            <option value="مساءً (4-8)">مساءً (4-8)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>المنتجات</h2>
+        <div id="orderRows"></div>
+        <button type="button" id="addRowBtn" class="mini-btn">+ إضافة منتج</button>
+        <div class="ticket">
+          <div id="ticketLines"></div>
+          <div class="ticket-total"><span>الإجمالي</span><b id="grandTotal">0.00 د.أ</b></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>الدفع</h2>
+        <div class="radio-group">
+          <label class="radio-opt"><input type="radio" name="paymentMethod" value="cod"> الدفع عند الاستلام</label>
+          <label class="radio-opt"><input type="radio" name="paymentMethod" value="installment"> تقسيط</label>
+        </div>
+        <div class="field" id="installmentField" style="display:none;margin-top:10px">
+          <label>عدد الأقساط</label>
+          <input type="text" inputmode="numeric" id="installmentCount" placeholder="2 أو أكثر">
+        </div>
+        <div class="field" style="margin-top:14px">
+          <label>الموظف</label>
+          <input type="text" id="salesPersonDisplay" readonly>
+        </div>
+      </div>
+
+      <button type="button" id="submitBtn" class="btn-primary">تأكيد الطلب</button>
+      <button type="button" id="cancelEditBtn" class="btn-ghost" style="display:none">إلغاء التعديل</button>
+      <div id="confirmBox" class="confirm-box" style="display:none"></div>
+    </section>
+
+    <!-- ================= ORDERS DASHBOARD ================= -->
+    <section id="view-dashboard" style="display:none">
+      <div class="target-card-slot"></div>
+
+      <div class="stats-grid">
+        <div class="stat"><b id="dashOrderCount">0</b><span>عدد الطلبات</span></div>
+        <div class="stat"><b id="dashRevenue">0.00</b><span>إجمالي المبيعات (د.أ)</span></div>
+        <div class="stat"><b id="dashCollected">0.00</b><span>المبالغ المستلمة (د.أ)</span></div>
+        <div class="stat"><b id="dashUncollected">0.00</b><span>لم تُستلم بعد (د.أ)</span></div>
+      </div>
+
+      <div id="ordersChart"></div>
+
+      <div id="statusSummary" class="status-summary"></div>
+
+      <div class="panel">
+        <div class="field"><input type="text" id="searchInput" placeholder="بحث بالاسم أو الهاتف"></div>
+        <div class="filters">
+          <select id="statusFilter"></select>
+          <select id="deliveredFilter">
+            <option value="">التسليم: الكل</option>
+            <option value="yes">تم التسليم</option>
+            <option value="no">لم يُسلَّم</option>
+          </select>
+          <select id="paidFilter">
+            <option value="">الدفع: الكل</option>
+            <option value="yes">تم استلام المبلغ</option>
+            <option value="no">لم يُستلم المبلغ</option>
+          </select>
+          <select id="paymentFilter">
+            <option value="">كل طرق الدفع</option>
+            <option value="cod">الدفع عند الاستلام</option>
+            <option value="installment">تقسيط</option>
+          </select>
+          <select id="businessFilter">
+            <option value="">كل الأنشطة</option>
+            <option value="محل تجاري">محل تجاري</option>
+            <option value="مقاول">مقاول</option>
+            <option value="شركة">شركة</option>
+            <option value="مشروع">مشروع</option>
+            <option value="فرد">فرد</option>
+          </select>
+          <select id="deliveryWindowFilter">
+            <option value="">كل أوقات التسليم</option>
+            <option value="صباحاً (8-12)">صباحاً (8-12)</option>
+            <option value="ظهراً (12-4)">ظهراً (12-4)</option>
+            <option value="مساءً (4-8)">مساءً (4-8)</option>
+          </select>
+          <select id="governorateFilter"></select>
+          <select id="salesPersonFilter"><option value="">كل الموظفين</option></select>
+          <select id="sortSelect">
+            <option value="newest">الأحدث</option>
+            <option value="oldest">الأقدم</option>
+            <option value="highest">الأعلى قيمة</option>
+            <option value="lowest">الأقل قيمة</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" id="clearFiltersBtn" class="mini-btn">مسح الفلاتر</button>
+          <button type="button" id="refreshBtn" class="mini-btn">تحديث</button>
+          <button type="button" id="exportBtn" class="mini-btn">تصدير CSV</button>
+        </div>
+      </div>
+
+      <div id="ordersList"></div>
+    </section>
+
+    <!-- ================= CLIENTS ================= -->
+    <section id="view-clients" style="display:none">
+      <div class="panel">
+        <h2>إضافة / تعديل عميل</h2>
+        <div class="field">
+          <label>اسم العميل *</label>
+          <input type="text" id="cfName" placeholder="اسم العميل أو المحل">
+        </div>
+        <div class="field">
+          <label>رقم الهاتف (بالصيغة الدولية) *</label>
+          <input type="tel" id="cfPhone" inputmode="tel" dir="ltr" maxlength="16" placeholder="+962791234567">
+          <div id="cfPhoneNote" class="phone-note" style="display:none"></div>
+        </div>
+        <div class="field">
+          <label>الدولة</label>
+          <select id="cfCountry"></select>
+        </div>
+        <div class="field">
+          <label>المحافظة *</label>
+          <select id="cfGovernorate"></select>
+        </div>
+        <div class="field">
+          <label>نوع النشاط</label>
+          <select id="cfBusiness"></select>
+        </div>
+        <div class="field">
+          <label>تفاصيل الموقع</label>
+          <input type="text" id="cfLocation" placeholder="المنطقة، الشارع، أقرب معلم">
+        </div>
+        <div class="field">
+          <label>ملاحظات</label>
+          <input type="text" id="cfNotes" placeholder="اختياري">
+        </div>
+        <button type="button" id="cfSaveBtn" class="btn-primary">حفظ العميل</button>
+        <button type="button" id="cfCancelBtn" class="btn-ghost" style="display:none">إلغاء التعديل</button>
+      </div>
+
+      <h2 class="section-title">عملائي</h2>
+      <div class="field"><input type="text" id="clientSearch" placeholder="بحث بالاسم أو الهاتف"></div>
+      <button type="button" id="refreshClientsBtn" class="mini-btn">تحديث</button>
+      <div id="clientsList"></div>
+
+      <h2 class="section-title">دليل كل العملاء</h2>
+      <p class="phone-note" style="display:block">يظهر اسم العميل واسم الموظف فقط. العميل الذي لا يُطلب منه لمدة شهر يُفصل عن موظفه تلقائياً ويمكن استلامه.</p>
+      <div class="field"><input type="text" id="directorySearch" placeholder="بحث باسم العميل"></div>
+      <div id="clientDirectory"></div>
+    </section>
+
+    <!-- ================= USERS (admin) ================= -->
+    <section id="view-users" style="display:none">
+      <div class="panel">
+        <h2>المستخدمون والأهداف الشهرية</h2>
+        <button type="button" id="refreshUsersBtn" class="mini-btn">تحديث</button>
+      </div>
+      <div id="usersList"></div>
+    </section>
+
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="script.js"></script>
+</body>
+</html>

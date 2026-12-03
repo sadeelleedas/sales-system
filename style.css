@@ -1,0 +1,184 @@
+/* ===== Base theme (dark + gold, Arabic RTL) ===== */
+:root{
+  --bg:#0f1115; --card:#181b21; --card2:#1f232b;
+  --text:#eceff4; --muted:#9aa3b2; --line:#2b303a;
+  --gold:#e0b14a; --green:#3fb37f; --red:#e5565b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;font-size:16px;line-height:1.6}
+h1,h2,h3{margin:0 0 12px}
+h2{font-size:17px}
+a{color:var(--gold)}
+.container{max-width:720px;margin:0 auto;padding:16px 14px 60px}
+.section-title{margin-top:28px}
+
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=text],input[type=tel],input[type=password],input[type=date],input[type=number],select{
+  width:100%;padding:11px 12px;background:var(--card2);border:1px solid var(--line);border-radius:10px;outline:none}
+input:focus,select:focus{border-color:var(--gold)}
+input[readonly]{opacity:.7}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px}
+
+/* buttons */
+.btn-primary{width:100%;padding:13px;border:0;border-radius:12px;background:var(--gold);color:#16130a;
+  font-weight:800;cursor:pointer;margin-top:6px}
+.btn-primary:disabled{opacity:.6;cursor:wait}
+.btn-ghost{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:transparent;cursor:pointer;margin-top:8px}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* login */
+.auth-screen{min-height:100vh;align-items:center;justify-content:center;padding:20px}
+.auth-box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+.brand{text-align:center;font-size:24px;color:var(--gold);margin-bottom:16px}
+.auth-tabs{display:flex;gap:6px;margin-bottom:16px}
+.auth-tab-btn{flex:1;padding:10px;background:transparent;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.auth-tab-btn.active{border-color:var(--gold);color:var(--gold)}
+.auth-error{background:rgba(229,86,91,.12);border:1px solid var(--red);color:var(--red);padding:10px;border-radius:10px;margin-bottom:12px;font-size:14px}
+
+/* top bar + tabs */
+.topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--card)}
+.acc-name{font-weight:800}
+.acc-role{font-size:12px;color:var(--muted)}
+.tabs{display:flex;gap:4px;padding:8px 10px;overflow-x:auto;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.tab-btn{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;
+  background:transparent;border:0;border-radius:10px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.tab-btn.active{background:var(--card2);color:var(--gold);font-weight:800}
+.count-badge{background:var(--gold);color:#16130a;border-radius:999px;font-size:11px;padding:0 7px;font-weight:800}
+
+/* radio chips */
+.radio-group{display:flex;flex-wrap:wrap;gap:8px}
+.radio-opt{display:inline-flex;align-items:center;padding:9px 14px;border:1px solid var(--line);border-radius:999px;cursor:pointer;background:var(--card2);font-size:14px}
+.radio-opt input{position:absolute;opacity:0;pointer-events:none}
+.radio-opt.checked{border-color:var(--gold);color:var(--gold);background:rgba(224,177,74,.1)}
+
+/* order rows */
+.order-row{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card2)}
+.remove-btn{position:absolute;top:8px;left:8px;background:transparent;border:0;color:var(--red);cursor:pointer;font-size:13px}
+.row-grid,.qty-line{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.tier-note{font-size:12px;color:var(--muted);display:block;padding-top:22px}
+.line-summary{display:flex;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted)}
+.line-summary b{color:var(--gold)}
+.ticket{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.ticket-row{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+.ticket-total{display:flex;justify-content:space-between;font-size:18px;font-weight:800;margin-top:8px}
+.ticket-total b{color:var(--gold)}
+.empty-note,.loading-note{color:var(--muted);text-align:center;padding:16px;font-size:14px}
+.edit-banner{background:rgba(224,177,74,.12);border:1px solid var(--gold);color:var(--gold);padding:10px;border-radius:10px;margin-bottom:14px;text-align:center}
+.confirm-box{margin-top:14px;padding:12px;border-radius:10px;background:rgba(63,179,127,.12);border:1px solid var(--green);color:var(--green);text-align:center}
+
+/* dashboard */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat b{display:block;font-size:20px;color:var(--gold)}
+.stat span{font-size:12px;color:var(--muted)}
+.status-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.status-chip{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer}
+.sc-num{font-size:22px;font-weight:800}
+.sc-label{font-size:12px;color:var(--muted)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:420px){.filters{grid-template-columns:1fr}}
+
+/* order cards */
+.order-card{background:var(--card);border:1px solid var(--line);border-inline-start:5px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:12px}
+.oc-top{display:flex;justify-content:space-between;gap:10px}
+.oc-name{font-weight:800}
+.oc-meta{font-size:13px;color:var(--muted);margin-top:2px}
+.oc-total{font-weight:800;color:var(--gold);white-space:nowrap}
+.oc-items{font-size:14px;margin-top:8px;padding:8px 10px;background:var(--card2);border-radius:8px}
+.oc-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.oc-tag{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.pay-installment{color:var(--gold);border-color:var(--gold)}
+.pay-cod{color:var(--green);border-color:var(--green)}
+.status-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.status-dot{width:10px;height:10px;border-radius:50%}
+.status-select{flex:1}
+.oc-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.oc-btn{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.oc-btn.edit{border-color:var(--gold);color:var(--gold)}
+.oc-btn.delete{border-color:var(--red);color:var(--red)}
+
+/* users */
+.user-card{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.uc-name{font-weight:800}
+.uc-phone{font-size:13px;color:var(--muted);direction:ltr;text-align:right}
+.user-card select{width:auto}
+
+
+/* ===== New features (badges, clients, targets, chart) ===== */
+
+/* ---- delivered / money-received signs on every order ---- */
+.oc-badges{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;
+  font-size:12px;font-weight:700;border:1px solid transparent}
+.badge-ok{color:var(--green);background:rgba(46,160,90,.14);border-color:var(--green)}
+.badge-no{color:var(--red);background:rgba(220,70,70,.12);border-color:var(--red)}
+.badge-cancel{color:#999;background:rgba(150,150,150,.14);border-color:#999}
+.oc-quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.oc-delivery-loc a{color:var(--gold);text-decoration:underline}
+
+/* ---- clients ---- */
+.client-card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+.mini-btn{padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:transparent;
+  color:inherit;font:inherit;cursor:pointer;margin-top:6px}
+.mini-btn-primary{background:var(--gold);color:#111;border-color:var(--gold);font-weight:700}
+.mini-btn:disabled{opacity:.6;cursor:wait}
+
+/* ---- sales target card ---- */
+.target-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.tc-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px}
+.tc-title{font-weight:700}
+.tc-period{font-size:12px;opacity:.7}
+.tc-bar{height:10px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}
+.tc-fill{height:100%;background:var(--gold);border-radius:999px;transition:width .4s ease}
+.target-card.reached .tc-fill{background:var(--green)}
+.tc-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;text-align:center}
+.tc-nums b{display:block;font-size:16px}
+.tc-nums span{font-size:12px;opacity:.7}
+.tc-left{color:var(--gold)}
+.target-card.reached .tc-left{color:var(--green)}
+.tc-foot{margin-top:10px;font-size:13px;text-align:center;opacity:.85}
+.tc-empty{font-size:13px;opacity:.7}
+
+/* ---- users panel (admin): target editor under each user ---- */
+.user-block{margin-bottom:14px}
+.user-target{margin-top:8px}
+.target-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.target-edit label{font-size:13px}
+.target-edit input{width:120px}
+
+/* ---- dashboard money stats ---- */
+.dash-extra{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.dash-extra div{border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.dash-extra b{display:block;font-size:18px}
+.dash-extra span{font-size:12px;opacity:.7}
+
+ block just below
+============================================================= -->
+<div id="ordersChart"></div>
+
+<style>
+.ch-wrap{display:grid;grid-template-columns:1fr 1fr;gap:14px;border:1px solid var(--line);
+  border-radius:14px;padding:14px;margin-bottom:16px}
+@media (max-width:560px){.ch-wrap{grid-template-columns:1fr}}
+.ch-donut{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center}
+.ch-leg{font-size:13px;margin:4px 0;display:flex;align-items:center;gap:6px}
+.ch-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.ch-title{font-weight:700;margin-bottom:8px}
+.ch-bar{height:12px;border-radius:999px;background:rgba(220,70,70,.35);overflow:hidden;margin-bottom:10px}
+.ch-bar-fill{height:100%;background:var(--green);transition:width .4s ease}
+.ch-money-row{display:flex;justify-content:space-between;font-size:13px;margin:4px 0}
+.ch-alert{margin-top:10px;font-size:12px;color:var(--gold)}
+
+
+/* ---- phone / duplicate warning ---- */
+.phone-note{font-size:12.5px;margin-top:6px;padding:8px 10px;border-radius:10px;line-height:1.6}
+.phone-note.warn{color:var(--gold);background:rgba(230,180,60,.12);border:1px solid var(--gold)}
+/* ---- clients directory ---- */
+.dir-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;
+  border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px}
+.dir-name{font-weight:700}
+.dir-owner{font-size:13px;opacity:.85}
