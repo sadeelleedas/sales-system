@@ -4,7 +4,7 @@
 //   SUPABASE_URL      = "Project URL"
 //   SUPABASE_ANON_KEY = "anon / public" key  (NEVER use the "service_role" key here)
 // ==========================================================
-const SUPABASE_URL = 'https://YOUR-PROJECT-ID.supabase.co';
+const SUPABASE_URL = 'https://vstmwgxsbmujbsjuqhvy.supabase.co';
 const SUPABASE_ANON_KEY = 'PASTE-YOUR-ANON-PUBLIC-KEY-HERE';
 
 // Users log in with a phone number; behind the scenes it becomes  phone@this-domain.
