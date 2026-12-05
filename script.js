@@ -434,6 +434,7 @@ const viewDashboard = document.getElementById('view-dashboard');
 const viewUsers = document.getElementById('view-users');
 const viewClients = document.getElementById('view-clients');
 
+currentTab = tab;
 function showTab(tab){
   tabBtns.forEach(b=>b.classList.toggle('active', b.dataset.tab === tab));
   viewOrder.style.display = tab === 'order' ? 'block' : 'none';
