@@ -6,7 +6,7 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
-  font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;font-size:16px;line-height:1.6}
+  font-family:'Tajawal',system-ui,-apple-system,'Segoe UI',Tahoma,'PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC',sans-serif;font-size:16px;line-height:1.6}
 h1,h2,h3{margin:0 0 12px}
 h2{font-size:17px}
 a{color:var(--gold)}
@@ -57,7 +57,7 @@ input[readonly]{opacity:.7}
 
 /* order rows */
 .order-row{position:relative;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:var(--card2)}
-.remove-btn{position:absolute;top:8px;left:8px;background:transparent;border:0;color:var(--red);cursor:pointer;font-size:13px}
+.remove-btn{position:absolute;top:8px;inset-inline-end:8px;background:transparent;border:0;color:var(--red);cursor:pointer;font-size:13px}
 .row-grid,.qty-line{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
 .tier-note{font-size:12px;color:var(--muted);display:block;padding-top:22px}
 .line-summary{display:flex;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted)}
@@ -104,7 +104,9 @@ input[readonly]{opacity:.7}
 /* users */
 .user-card{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .uc-name{font-weight:800}
-.uc-phone{font-size:13px;color:var(--muted);direction:ltr;text-align:right}
+.uc-phone{font-size:13px;color:var(--muted);direction:ltr}
+html[dir=rtl] .uc-phone{text-align:right}
+html[dir=ltr] .uc-phone{text-align:left}
 .user-card select{width:auto}
 
 
@@ -182,3 +184,10 @@ input[readonly]{opacity:.7}
   border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px}
 .dir-name{font-weight:700}
 .dir-owner{font-size:13px;opacity:.85}
+
+
+/* ===== Language switcher + partial payment ===== */
+.lang-select{width:auto;padding:6px 10px;font-size:13px;border-radius:8px}
+.lang-row{display:flex;justify-content:flex-end;margin-bottom:8px}
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.badge-part{color:var(--gold);background:rgba(224,177,74,.14);border-color:var(--gold)}
