@@ -88,7 +88,7 @@ function esc(s){
 // escapes text AND turns any link inside it into a clickable "open map" link
 function linkify(text){
   return esc(text).replace(/(https?:\/\/[^\s]+)/g,
-    '<a href="$1" target="_blank" rel="noopener">فتح الخريطة 📍</a>');
+    '<a href="$1" target="_blank" rel="noopener">' + tr('فتح الخريطة 📍') + '</a>');
 }
 function val(id){
   const el = document.getElementById(id);
@@ -132,6 +132,20 @@ function sanitizePhoneInput(v){
   return v.slice(0, 16);
 }
 let orderClientCountry = HOME_COUNTRY;   // country of the client chosen in the order form
+
+// 'paid' (fully received) | 'partial' | 'unpaid'
+function payStatusOf(o){
+  const paid = o.amountPaid || 0;
+  if(o.total > 0 && paid >= o.total) return 'paid';
+  if(paid > 0) return 'partial';
+  return 'unpaid';
+}
+function cleanNumberInput(v){
+  return String(v || '')
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/٫/g, '.')
+    .replace(/,/g, '');
+}
 
 let rowCount = 0;
 let editingOrderId = null;
@@ -359,6 +373,7 @@ function dbRowToOrder(row){
     deliveryLocation: row.delivery_location,
     clientId: row.client_id,
     isPaid: !!row.is_paid,
+    amountPaid: parseFloat(row.amount_paid || 0),
     paidAt: row.paid_at,
     deliveryDate: row.delivery_date,
     deliveryWindow: row.delivery_window,
@@ -633,13 +648,16 @@ function renderOrdersList(orders){
 
   listEl.innerHTML = orders.map(o=>{
     const itemsHtml = (o.items || []).map(i=>`${esc(i.label)} — ${Number(i.total).toFixed(2)} د.أ`).join('<br>');
-    const dateStr = new Date(o.createdAt).toLocaleString('ar-JO', {dateStyle:'medium', timeStyle:'short'});
+    const dateStr = new Date(o.createdAt).toLocaleString(localeCode(), {dateStyle:'medium', timeStyle:'short'});
     const payClass = o.payment && o.payment.method === 'installment' ? 'pay-installment' : 'pay-cod';
     const status = o.status || 'pending';
     const statusColor = STATUS_META[status].color;
     const delivered = status === 'delivered';
     const cancelled = status === 'cancelled';
-    const paid = !!o.isPaid;
+    const paidAmt = o.amountPaid || 0;
+    const payState = payStatusOf(o);
+    const paid = payState === 'paid';
+    const isInstallment = !!(o.payment && o.payment.method === 'installment');
     const statusOptions = ORDER_STATUSES.map(s=>
       `<option value="${s}" ${s===status?'selected':''}>${STATUS_META[s].label}</option>`
     ).join('');
@@ -652,27 +670,37 @@ function renderOrdersList(orders){
         ? `<span class="badge badge-ok">🚚 تم التسليم</span>`
         : `<span class="badge badge-no">⏳ لم يُسلَّم بعد</span>`;
     const paidTitle = paid && o.paidAt
-      ? `title="${esc(new Date(o.paidAt).toLocaleDateString('ar-JO'))}"` : '';
-    const paidBadge = paid
+      ? `title="${esc(new Date(o.paidAt).toLocaleDateString(localeCode()))}"` : '';
+    const paidBadge = payState === 'paid'
       ? `<span class="badge badge-ok" ${paidTitle}>💰 تم استلام المبلغ</span>`
-      : `<span class="badge badge-no">❌ لم يُستلم المبلغ</span>`;
+      : payState === 'partial'
+        ? `<span class="badge badge-part">🟡 استُلم جزئياً: ${fmtMoney(paidAmt)} / ${fmtMoney(o.total)} د.أ</span>`
+        : `<span class="badge badge-no">❌ لم يُستلم المبلغ</span>`;
+    // ONLY admins can record money received (installment orders can be partially paid)
+    const payBtn = !isAdmin() ? '' : (isInstallment
+      ? `<button class="oc-btn edit" onclick="recordPayment('${o.id}')">💰 تسجيل دفعة</button>`
+      : `<button class="oc-btn ${paid ? '' : 'edit'}" onclick="recordPayment('${o.id}')">${paid ? '↩ إلغاء الاستلام' : '💰 تم استلام المبلغ'}</button>`);
 
+    const noticeHtml = noticeLinesHtml(notices.filter(n=>n.order_id === o.id));
+    const notifyBtn = (!isAdmin() && o.userId === currentUser.id && !cancelled && payState !== 'paid')
+      ? `<button class="oc-btn edit" onclick="notifyPayment('${o.id}')">💬 إبلاغ عن دفعة</button>` : '';
     const deliveryLoc = o.deliveryLocation || o.location || o.governorate || '';
 
     return `
       <div class="order-card" data-order-id="${o.id}" style="border-inline-start-color:${statusColor}">
         <div class="oc-top">
           <div>
-            <div class="oc-name">${esc(o.name)}</div>
-            <div class="oc-meta">${esc(o.phone)}</div>
+            <div class="oc-name"><span translate="no">${esc(o.name)}</span></div>
+            <div class="oc-meta"><span translate="no">${esc(o.phone)}</span></div>
           </div>
           <div class="oc-total">${o.total.toFixed(2)} د.أ</div>
         </div>
         <div class="oc-badges">${deliveredBadge}${paidBadge}</div>
+        ${noticeHtml}
         <div class="oc-items">${itemsHtml}</div>
-        <div class="oc-meta oc-delivery-loc" style="margin-top:8px">📍 موقع التسليم: ${linkify(deliveryLoc)}</div>
+        <div class="oc-meta oc-delivery-loc" style="margin-top:8px">📍 موقع التسليم: <span translate="no">${linkify(deliveryLoc)}</span></div>
         <div class="oc-meta">تسليم: ${esc(o.deliveryDate)}${o.deliveryWindow ? ' · ' + esc(o.deliveryWindow) : ''} · سُجل: ${dateStr}</div>
-        <div class="oc-meta">الموظف: ${esc(o.salesPersonName) || 'غير محدد'}</div>
+        <div class="oc-meta">الموظف: ${o.salesPersonName ? `<span translate="no">${esc(o.salesPersonName)}</span>` : 'غير محدد'}</div>
         <div class="oc-tags">
           <span class="oc-tag">${esc(o.businessType)}</span>
           <span class="oc-tag ${payClass}">${esc(paymentLabel(o))}</span>
@@ -682,9 +710,8 @@ function renderOrdersList(orders){
           <button class="oc-btn ${delivered ? '' : 'edit'}" onclick="toggleDelivered('${o.id}')">
             ${delivered ? '↩ إلغاء التسليم' : '🚚 تم التسليم'}
           </button>
-          <button class="oc-btn ${paid ? '' : 'edit'}" onclick="togglePaid('${o.id}')">
-            ${paid ? '↩ إلغاء الاستلام' : '💰 تم استلام المبلغ'}
-          </button>
+          ${payBtn}
+          ${notifyBtn}
         </div>
         <div class="status-row">
           <span class="status-dot" style="background:${statusColor}"></span>
@@ -726,8 +753,9 @@ function applyFiltersAndRender(){
     if(salesPersonF && o.salesPersonName !== salesPersonF) return false;
     if(deliveredF === 'yes' && o.status !== 'delivered') return false;
     if(deliveredF === 'no' && o.status === 'delivered') return false;
-    if(paidF === 'yes' && !o.isPaid) return false;
-    if(paidF === 'no' && o.isPaid) return false;
+    if(paidF === 'yes' && payStatusOf(o) !== 'paid') return false;
+    if(paidF === 'partial' && payStatusOf(o) !== 'partial') return false;
+    if(paidF === 'no' && payStatusOf(o) !== 'unpaid') return false;
     return true;
   });
 
@@ -747,6 +775,7 @@ async function loadDashboard(){
   const listEl = document.getElementById('ordersList');
   listEl.innerHTML = '<div class="loading-note">جاري التحميل...</div>';
   allOrders = await fetchAllOrders();
+  await loadNotices();
 
   document.getElementById('dashOrderCount').textContent = allOrders.length;
   const revenue = allOrders.reduce((s,o)=>s+(o.total||0),0);
@@ -766,7 +795,7 @@ function populateSalesPersonFilter(){
   const current = sel.value;
   const names = [...new Set(allOrders.map(o=>o.salesPersonName).filter(Boolean))].sort();
   sel.innerHTML = '<option value="">كل الموظفين</option>' +
-    names.map(n=>`<option value="${n}">${n}</option>`).join('');
+    names.map(n=>`<option value="${esc(n)}" translate="no">${esc(n)}</option>`).join('');
   if(names.includes(current)) sel.value = current;
 }
 
@@ -872,20 +901,20 @@ document.getElementById('exportBtn').addEventListener('click', ()=>{
     alert('لا توجد طلبات لتصديرها');
     return;
   }
-  const headers = ['الموظف','الاسم','الهاتف','النشاط التجاري','المحافظة','تفاصيل الموقع','تاريخ التسليم','الوقت المفضل','طريقة الدفع','عدد الأقساط','حالة الطلب','موقع التسليم','تم التسليم','تم استلام المبلغ','المنتجات','الإجمالي','تاريخ التسجيل'];
+  const headers = ['الموظف','الاسم','الهاتف','النشاط التجاري','المحافظة','تفاصيل الموقع','تاريخ التسليم','الوقت المفضل','طريقة الدفع','عدد الأقساط','حالة الطلب','موقع التسليم','تم التسليم','المبلغ المستلم','المنتجات','الإجمالي','تاريخ التسجيل'];
   const rows = filtered.map(o=>{
     const itemsStr = (o.items || []).map(i=>i.label).join(' | ');
     return [
-      o.salesPersonName || '', o.name, o.phone, o.businessType, o.governorate || '', o.locationDetail || '', o.deliveryDate, o.deliveryWindow || '',
-      o.payment ? paymentLabel(o) : '', o.payment && o.payment.installments ? o.payment.installments : '',
-      STATUS_META[o.status || 'pending'].label,
+      o.salesPersonName || '', o.name, o.phone, tr(o.businessType), tr(o.governorate || ''), o.locationDetail || '', o.deliveryDate, tr(o.deliveryWindow || ''),
+      o.payment ? tr(paymentLabel(o)) : '', o.payment && o.payment.installments ? o.payment.installments : '',
+      tr(STATUS_META[o.status || 'pending'].label),
       o.deliveryLocation || o.location || '',
-      (o.status || 'pending') === 'delivered' ? 'نعم' : 'لا',
-      o.isPaid ? 'نعم' : 'لا',
-      itemsStr, o.total.toFixed(2), new Date(o.createdAt).toLocaleString('ar-JO')
+      tr((o.status || 'pending') === 'delivered' ? 'نعم' : 'لا'),
+      (o.amountPaid || 0).toFixed(2),
+      tr(itemsStr), o.total.toFixed(2), new Date(o.createdAt).toLocaleString(localeCode())
     ].map(v => `"${String(v).replace(/"/g,'""')}"`).join(',');
   });
-  const csv = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+  const csv = '\uFEFF' + headers.map(h=>tr(h)).join(',') + '\n' + rows.join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -937,7 +966,7 @@ function populateClientSelect(){
     clients.map(c=>{
       const owner = isAdmin() && c.user_id !== currentUser.id && c.sales_person_name
         ? ` (${esc(c.sales_person_name)})` : '';
-      return `<option value="${c.id}">${esc(c.name)} · ${esc(c.phone)}${owner}</option>`;
+      return `<option value="${c.id}" translate="no">${esc(c.name)} · ${esc(c.phone)}${owner}</option>`;
     }).join('');
   if(clients.some(c=>c.id === current)) sel.value = current;
 }
@@ -984,8 +1013,8 @@ function hideNote(id){
 }
 function dupMessage(hit){
   if(hit.is_mine) return `مسجّل لديك باسم "${hit.name}"`;
-  if(hit.is_unowned) return `"${hit.name}" غير مرتبط بأي موظف حالياً — يمكنك استلامه من «دليل العملاء»`;
-  return `"${hit.name}" مسجّل لدى الموظف ${hit.owner_name || ''}`;
+  if(hit.is_unowned) return `"${hit.name}" غير مرتبط بأي موظف حالياً — يمكنك استلامه من دليل العملاء`;
+  return `"${hit.name}" مسجّل لدى الموظف "${hit.owner_name || ''}"`;
 }
 
 // looks the phone up in the WHOLE system (returns only name + salesperson, no other details)
@@ -1053,9 +1082,9 @@ function renderDirectory(){
   }
   el.innerHTML = rows.map(c=>`
     <div class="dir-row">
-      <div class="dir-name">${esc(c.name)}</div>
+      <div class="dir-name"><span translate="no">${esc(c.name)}</span></div>
       <div class="dir-owner">${c.sales_person_name
-        ? '👤 ' + esc(c.sales_person_name) + (c.is_mine ? ' (أنت)' : '')
+        ? '👤 <span translate="no">' + esc(c.sales_person_name) + '</span>' + (c.is_mine ? ' (أنت)' : '')
         : '🟢 غير مرتبط بموظف'}</div>
       ${!c.sales_person_name ? `<button class="oc-btn edit" onclick="claimFromDirectory('${c.id}')">استلام العميل</button>` : ''}
     </div>`).join('');
@@ -1072,6 +1101,7 @@ window.claimFromDirectory = async function(id){
 async function openClientsTab(){
   await releaseInactive();
   await loadClients();
+  renderTemplateBox();
 }
 
 // make sure every order is linked to a client (creates it if needed, blocks if it belongs to someone else)
@@ -1159,6 +1189,8 @@ function resetClientForm(){
   setVal('cfCountry', HOME_COUNTRY);
   toggleCfGovernorate();
   hideNote('cfPhoneNote');
+  setVal('cfCrFile', '');
+  setVal('cfEinvFile', '');
   editingClientId = null;
   setText('cfSaveBtn', 'حفظ العميل');
   const cancel = document.getElementById('cfCancelBtn');
@@ -1184,6 +1216,10 @@ on('cfSaveBtn', 'click', async ()=>{
     return;
   }
 
+  const crFile = pickFile('cfCrFile'), einvFile = pickFile('cfEinvFile');
+  const fileErr = (crFile && validateFile(crFile)) || (einvFile && validateFile(einvFile));
+  if(fileErr){ alert(fileErr); return; }
+
   const btn = document.getElementById('cfSaveBtn');
   btn.disabled = true;
 
@@ -1204,13 +1240,15 @@ on('cfSaveBtn', 'click', async ()=>{
     notes
   };
 
-  let error;
+  let error, clientId = editingClientId;
   if(editingClientId){
     ({ error } = await sb.from('clients').update(payload).eq('id', editingClientId));
   } else {
     payload.user_id = currentUser.id;
     payload.sales_person_name = currentProfile.name || currentProfile.phone;
-    ({ error } = await sb.from('clients').insert(payload));
+    const r = await sb.from('clients').insert(payload).select('id').single();
+    error = r.error;
+    clientId = r.data ? r.data.id : null;
   }
   btn.disabled = false;
 
@@ -1220,6 +1258,13 @@ on('cfSaveBtn', 'click', async ()=>{
       ? 'العميل موجود مسبقاً في النظام (نفس رقم الهاتف)'
       : 'تعذّر حفظ العميل، الرجاء المحاولة مرة أخرى');
     return;
+  }
+  if(clientId && (crFile || einvFile)){
+    btn.disabled = true;
+    btn.textContent = 'جاري الرفع...';
+    if(crFile) await uploadClientDoc(clientId, 'cr', crFile);
+    if(einvFile) await uploadClientDoc(clientId, 'einvoice', einvFile);
+    btn.disabled = false;
   }
   resetClientForm();
   await loadClients();
@@ -1250,19 +1295,21 @@ function renderClientsList(){
       <div class="client-card">
         <div class="oc-top">
           <div>
-            <div class="oc-name">${esc(c.name)}</div>
-            <div class="oc-meta">${esc(c.phone)}${c.business_type ? ' · ' + esc(c.business_type) : ''}</div>
+            <div class="oc-name"><span translate="no">${esc(c.name)}</span></div>
+            <div class="oc-meta"><span translate="no">${esc(c.phone)}</span>${c.business_type ? ' · ' + esc(c.business_type) : ''}</div>
           </div>
         </div>
-        <div class="oc-meta">📍 ${esc(clientLocationString(c))}</div>
-        ${c.notes ? `<div class="oc-meta">📝 ${esc(c.notes)}</div>` : ''}
-        ${isAdmin() ? `<div class="oc-meta">الموظف: ${esc(c.sales_person_name) || 'غير محدد'}</div>` : ''}
+        <div class="oc-meta">📍 <span translate="no">${esc(clientLocationString(c))}</span></div>
+        ${c.notes ? `<div class="oc-meta">📝 <span translate="no">${esc(c.notes)}</span></div>` : ''}
+        ${isAdmin() ? `<div class="oc-meta">الموظف: ${c.sales_person_name ? `<span translate="no">${esc(c.sales_person_name)}</span>` : 'غير محدد'}</div>` : ''}
         ${canManage ? `
         <div class="oc-actions">
           <button class="oc-btn edit" onclick="newOrderForClient('${c.id}')">+ طلب جديد</button>
+          <button class="oc-btn" onclick="toggleClientDocs('${c.id}')">📎 المستندات</button>
           <button class="oc-btn" onclick="editClient('${c.id}')">تعديل</button>
           <button class="oc-btn delete" onclick="deleteClient('${c.id}')">حذف</button>
-        </div>` : ''}
+        </div>
+        <div class="docs-panel" id="docs-${c.id}" style="display:none"></div>` : ''}
       </div>
     `;
   }).join('');
@@ -1288,6 +1335,7 @@ window.editClient = function(id){
 
 window.deleteClient = async function(id){
   if(!confirm('هل أنت متأكد من حذف هذا العميل؟ (الطلبات السابقة لن تُحذف)')) return;
+  await removeAllClientDocs(id);      // files first (their permission depends on the client row)
   const { error } = await sb.from('clients').delete().eq('id', id);
   if(error){
     console.error(error);
@@ -1340,25 +1388,42 @@ window.toggleDelivered = async function(id){
   await window.updateOrderStatus(id, o.status === 'delivered' ? 'pending' : 'delivered');
 };
 
-window.togglePaid = async function(id){
+// ADMIN ONLY (the database enforces this too).
+// Cash-on-delivery: one click = fully received / not received.
+// Installments: the admin types the total amount received so far (partial payments allowed).
+window.recordPayment = async function(id){
+  if(!isAdmin()) return;
   const o = allOrders.find(x=>x.id === id);
   if(!o) return;
-  const prev = { isPaid: o.isPaid, paidAt: o.paidAt };
-  o.isPaid = !o.isPaid;
-  o.paidAt = o.isPaid ? new Date().toISOString() : null;
-  applyFiltersAndRender();            // show the new sign immediately
+  const isInstallment = !!(o.payment && o.payment.method === 'installment');
+  let amount;
+  if(isInstallment){
+    const raw = prompt(`أدخل إجمالي المبلغ المستلم حتى الآن (من 0 إلى ${o.total.toFixed(2)} د.أ)`, String(o.amountPaid || 0));
+    if(raw === null) return;
+    amount = parseFloat(cleanNumberInput(raw));
+    if(isNaN(amount) || amount < 0 || amount > o.total + 0.001){
+      alert('المبلغ غير صحيح');
+      return;
+    }
+    amount = Math.round(amount * 100) / 100;
+  } else {
+    amount = payStatusOf(o) === 'paid' ? 0 : o.total;
+  }
 
-  const { error } = await sb.from('orders')
-    .update({ is_paid: o.isPaid, paid_at: o.paidAt })
-    .eq('id', id);
+  const { data, error } = await sb.from('orders')
+    .update({ amount_paid: amount })
+    .eq('id', id)
+    .select('amount_paid,is_paid,paid_at')
+    .single();
   if(error){
     console.error(error);
-    o.isPaid = prev.isPaid;
-    o.paidAt = prev.paidAt;
-    alert('تعذّر تحديث حالة استلام المبلغ، الرجاء المحاولة مرة أخرى');
-    applyFiltersAndRender();
+    alert('تعذّر تسجيل الدفعة، الرجاء المحاولة مرة أخرى');
     return;
   }
+  o.amountPaid = parseFloat(data.amount_paid || 0);
+  o.isPaid = !!data.is_paid;
+  o.paidAt = data.paid_at;
+  applyFiltersAndRender();
   updateDashStats();
   refreshTargetCard();
 };
@@ -1366,8 +1431,8 @@ window.togglePaid = async function(id){
 function updateDashStats(){
   renderOrdersChart();
   const live = allOrders.filter(o=>o.status !== 'cancelled');
-  const collected = live.filter(o=>o.isPaid).reduce((s,o)=>s+(o.total||0), 0);
-  const uncollected = live.filter(o=>!o.isPaid).reduce((s,o)=>s+(o.total||0), 0);
+  const collected = live.reduce((s,o)=>s+Math.min(o.amountPaid||0, o.total||0), 0);
+  const uncollected = live.reduce((s,o)=>s+Math.max(0, (o.total||0)-(o.amountPaid||0)), 0);
   setText('dashCollected', collected.toFixed(2));
   setText('dashUncollected', uncollected.toFixed(2));
 }
@@ -1396,11 +1461,11 @@ function renderOrdersChart(){
   const total = allOrders.length;
 
   const live = allOrders.filter(o=>o.status !== 'cancelled');
-  const paidAmt = live.filter(o=>o.isPaid).reduce((s,o)=>s+(o.total||0),0);
-  const unpaidAmt = live.filter(o=>!o.isPaid).reduce((s,o)=>s+(o.total||0),0);
+  const paidAmt = live.reduce((s,o)=>s+Math.min(o.amountPaid||0, o.total||0),0);
+  const unpaidAmt = live.reduce((s,o)=>s+Math.max(0,(o.total||0)-(o.amountPaid||0)),0);
   const moneyTotal = paidAmt + unpaidAmt;
   const paidPct = moneyTotal ? (paidAmt / moneyTotal) * 100 : 0;
-  const deliveredUnpaid = live.filter(o=>o.status === 'delivered' && !o.isPaid).length;
+  const deliveredUnpaid = live.filter(o=>o.status === 'delivered' && payStatusOf(o) !== 'paid').length;
 
   const r = 54, C = 2 * Math.PI * r;
   let offset = 0;
@@ -1433,7 +1498,7 @@ function renderOrdersChart(){
         <div class="ch-bar"><div class="ch-bar-fill" style="width:${paidPct}%"></div></div>
         <div class="ch-money-row"><span>💰 مستلم</span><b>${fmtMoney(paidAmt)} د.أ</b></div>
         <div class="ch-money-row"><span>❌ لم يُستلم</span><b>${fmtMoney(unpaidAmt)} د.أ</b></div>
-        ${deliveredUnpaid ? `<div class="ch-alert">⚠️ ${deliveredUnpaid} طلب تم تسليمه ولم يُستلم مبلغه بعد</div>` : ''}
+        ${deliveredUnpaid ? `<div class="ch-alert">⚠️ ${deliveredUnpaid} طلب تم تسليمه ولم يُستلم مبلغه كاملاً</div>` : ''}
       </div>
     </div>`;
 }
@@ -1452,24 +1517,26 @@ function daysLeftInMonth(){
 }
 function periodLabel(){
   return TARGET_PERIOD === 'month'
-    ? new Date().toLocaleDateString('ar-JO', {month:'long', year:'numeric'})
+    ? new Date().toLocaleDateString(localeCode(), {month:'long', year:'numeric'})
     : 'الإجمالي';
 }
 // works with raw DB rows (snake_case)
 function orderCountsToTarget(o){
   if(o.status === 'cancelled') return false;
-  if(TARGET_BASIS === 'paid') return !!o.is_paid;
+  if(TARGET_BASIS === 'paid') return parseFloat(o.amount_paid || 0) > 0;
   if(TARGET_BASIS === 'delivered') return o.status === 'delivered';
   return true;
 }
 function sumForTarget(rows){
-  return (rows || []).filter(orderCountsToTarget).reduce((s,o)=>s+parseFloat(o.total||0), 0);
+  return (rows || []).filter(orderCountsToTarget)
+    .reduce((s,o)=>s+parseFloat(TARGET_BASIS === 'paid' ? (o.amount_paid || 0) : (o.total || 0)), 0);
 }
 
 function targetCardHtml(title, target, achieved){
+  const titleHtml = (typeof title === 'object') ? `<span translate="no">${esc(title.user)}</span>` : esc(title);
   target = parseFloat(target || 0);
   if(!target){
-    return `<div class="target-card"><div class="tc-head"><span class="tc-title">${esc(title)}</span></div>
+    return `<div class="target-card"><div class="tc-head"><span class="tc-title">${titleHtml}</span></div>
       <div class="tc-empty">لم يتم تحديد هدف بعد — اطلب من المسؤول تحديده</div></div>`;
   }
   const pct = Math.min(100, (achieved / target) * 100);
@@ -1482,7 +1549,7 @@ function targetCardHtml(title, target, achieved){
   return `
     <div class="target-card ${reached ? 'reached' : ''}">
       <div class="tc-head">
-        <span class="tc-title">${esc(title)}</span>
+        <span class="tc-title">${titleHtml}</span>
         <span class="tc-period">${esc(periodLabel())}</span>
       </div>
       <div class="tc-bar"><div class="tc-fill" style="width:${pct}%"></div></div>
@@ -1504,7 +1571,7 @@ async function refreshTargetCard(){
     const { data: p } = await sb.from('profiles').select('monthly_target').eq('id', currentUser.id).single();
     if(p) currentProfile.monthly_target = p.monthly_target;
 
-    let q = sb.from('orders').select('total,status,is_paid,created_at').eq('user_id', currentUser.id);
+    let q = sb.from('orders').select('total,status,is_paid,amount_paid,created_at').eq('user_id', currentUser.id);
     if(TARGET_PERIOD === 'month') q = q.gte('created_at', monthStartISO());
     const { data, error } = await q;
     if(error) throw error;
@@ -1544,7 +1611,7 @@ async function loadUsers(){
   if(error){ console.error(error); listEl.innerHTML = '<div class="loading-note">تعذّر تحميل المستخدمين</div>'; return; }
 
   // each sales person's progress (admin sees everybody's orders)
-  let q = sb.from('orders').select('user_id,total,status,is_paid,created_at');
+  let q = sb.from('orders').select('user_id,total,status,is_paid,amount_paid,created_at');
   if(TARGET_PERIOD === 'month') q = q.gte('created_at', monthStartISO());
   const { data: ords, error: ordErr } = await q;
   if(ordErr) console.error(ordErr);
@@ -1557,7 +1624,7 @@ async function loadUsers(){
     <div class="user-block">
       <div class="user-card">
         <div>
-          <div class="uc-name">${esc(u.name) || '(بدون اسم)'}</div>
+          <div class="uc-name">${u.name ? `<span translate="no">${esc(u.name)}</span>` : '(بدون اسم)'}</div>
           <div class="uc-phone">${esc(u.phone)}</div>
         </div>
         <select onchange="updateUserRole('${u.id}', this.value)" ${u.id === currentUser.id ? 'disabled' : ''}>
@@ -1566,7 +1633,7 @@ async function loadUsers(){
         </select>
       </div>
       <div class="user-target">
-        ${targetCardHtml(u.name || u.phone, u.monthly_target, sumForTarget(byUser[u.id]))}
+        ${targetCardHtml({ user: u.name || u.phone }, u.monthly_target, sumForTarget(byUser[u.id]))}
         <div class="target-edit">
           <label>الهدف الشهري (د.أ)</label>
           <input type="number" min="0" step="1" id="tgt-${u.id}" value="${u.monthly_target || 0}">
@@ -1691,6 +1758,7 @@ async function handleSignedIn(user){
   await releaseInactive();
   await loadClients();
   refreshTargetCard();
+  loadNotices();
 }
 
 // Restore session on page load (if the user was already logged in)
@@ -1702,3 +1770,312 @@ async function handleSignedIn(user){
     authScreen.style.display = 'flex';
   }
 })();
+
+
+// ============================================================
+// NEW — Payment notices: salesperson tells the admin "the client paid X"
+// ============================================================
+let notices = [];
+
+async function loadNotices(){
+  if(!currentUser) return;
+  const { data, error } = await sb.from('payment_notices').select('*')
+    .order('created_at', {ascending:false}).limit(500);
+  if(error){ console.error(error); notices = []; } else notices = data || [];
+  renderNoticesBox();
+  updateNoticeBadge();
+}
+
+function updateNoticeBadge(){
+  const b = document.getElementById('noticeBadge');
+  if(!b) return;
+  const c = isAdmin() ? notices.filter(n=>n.status === 'pending').length : 0;
+  b.textContent = c;
+  b.style.display = c ? '' : 'none';
+}
+
+function noticeActionsHtml(id){
+  return `<span class="notice-actions">
+    <button class="oc-btn edit" onclick="confirmNotice('${id}')">تأكيد</button>
+    <button class="oc-btn delete" onclick="rejectNotice('${id}')">رفض</button></span>`;
+}
+
+// the lines shown inside an order card
+function noticeLinesHtml(list){
+  if(!list.length) return '';
+  const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+  return list.map(n=>{
+    const shown = (n.status === 'confirmed' && n.confirmed_amount !== null && n.confirmed_amount !== undefined)
+      ? n.confirmed_amount : n.amount;
+    const amt = `${fmtMoney(shown)} د.أ`;
+    if(n.status === 'pending'){
+      return isAdmin()
+        ? `<div class="notice-line pending">📩 <span translate="no">${esc(n.sales_person_name)}</span> أبلغ عن دفعة: <b>${amt}</b> ${noticeActionsHtml(n.id)}</div>`
+        : `<div class="notice-line pending">⏳ بانتظار تأكيد الإدارة: <b>${amt}</b></div>`;
+    }
+    if(isAdmin()) return '';                                                   // admin only needs the open ones
+    if(new Date(n.resolved_at || n.created_at).getTime() < weekAgo) return ''; // salesperson: last 7 days
+    if(n.status === 'confirmed') return `<div class="notice-line ok">✅ أكّدت الإدارة استلام <b>${amt}</b></div>`;
+    return `<div class="notice-line no">❌ رفضت الإدارة البلاغ (${amt})${n.admin_note ? ' — السبب: <span translate="no">' + esc(n.admin_note) + '</span>' : ''}</div>`;
+  }).join('');
+}
+
+// admin: one box at the top of the dashboard with every open notice
+function renderNoticesBox(){
+  const box = document.getElementById('pendingNoticesBox');
+  if(!box) return;
+  const list = notices.filter(n=>n.status === 'pending');
+  if(!isAdmin() || !list.length){ box.innerHTML = ''; return; }
+  box.innerHTML = `<div class="notices-panel"><div class="np-title">📩 دفعات بانتظار تأكيد الإدارة (${list.length})</div>` +
+    list.map(n=>{
+      const o = allOrders.find(x=>x.id === n.order_id);
+      return `<div class="notice-line pending"><span translate="no">${esc(o ? o.name : '')}</span> · <span translate="no">${esc(n.sales_person_name)}</span> أبلغ عن دفعة: <b>${fmtMoney(n.amount)} د.أ</b> ${noticeActionsHtml(n.id)}</div>`;
+    }).join('') + '</div>';
+}
+
+// salesperson
+window.notifyPayment = async function(orderId){
+  const o = allOrders.find(x=>x.id === orderId);
+  if(!o) return;
+  const remaining = Math.max(0, o.total - (o.amountPaid || 0));
+  if(remaining <= 0){ alert('هذا الطلب مدفوع بالكامل'); return; }
+  const raw = prompt(`أدخل المبلغ الذي دفعه العميل (المتبقي ${remaining.toFixed(2)} د.أ)`);
+  if(raw === null) return;
+  const amount = Math.round(parseFloat(cleanNumberInput(raw)) * 100) / 100;
+  if(isNaN(amount) || amount <= 0 || amount > remaining + 0.001){
+    alert('المبلغ غير صحيح');
+    return;
+  }
+  const { error } = await sb.from('payment_notices').insert({ order_id: o.id, amount: amount });
+  if(error){
+    console.error(error);
+    alert('تعذّر إرسال البلاغ، الرجاء المحاولة مرة أخرى');
+    return;
+  }
+  alert('✓ تم إرسال البلاغ إلى الإدارة بانتظار التأكيد');
+  await loadNotices();
+  applyFiltersAndRender();
+};
+
+// admin
+window.confirmNotice = async function(id){
+  if(!isAdmin()) return;
+  const n = notices.find(x=>x.id === id);
+  if(!n) return;
+  const raw = prompt(`المبلغ الذي أبلغ عنه الموظف: ${Number(n.amount).toFixed(2)} د.أ — أكّد المبلغ المستلم فعلياً أو عدّله`, String(n.amount));
+  if(raw === null) return;
+  const amount = Math.round(parseFloat(cleanNumberInput(raw)) * 100) / 100;
+  if(isNaN(amount) || amount <= 0){ alert('المبلغ غير صحيح'); return; }
+  const { data, error } = await sb.rpc('resolve_payment_notice', { p_id: id, p_amount: amount, p_reject: false, p_note: null });
+  if(error || !data){
+    console.error(error);
+    alert('تعذّر معالجة البلاغ، الرجاء المحاولة مرة أخرى');
+    return;
+  }
+  await loadDashboard();
+};
+window.rejectNotice = async function(id){
+  if(!isAdmin()) return;
+  const reason = prompt('سبب الرفض (اختياري)', '');
+  if(reason === null) return;
+  const { data, error } = await sb.rpc('resolve_payment_notice', { p_id: id, p_amount: null, p_reject: true, p_note: reason.trim() || null });
+  if(error || !data){
+    console.error(error);
+    alert('تعذّر معالجة البلاغ، الرجاء المحاولة مرة أخرى');
+    return;
+  }
+  await loadDashboard();
+};
+
+// ============================================================
+// NEW — Client documents: Commercial Registration certificate + E-Invoice request
+//        + the E-Invoice request TEMPLATE (uploaded by the admin, downloaded by everyone)
+// ============================================================
+const DOC_BUCKET = 'client-docs';
+const TEMPLATE_BUCKET = 'templates';
+const TEMPLATE_FOLDER = 'einvoice-request';
+const MAX_FILE_MB = 10;
+const FILE_ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx';
+const MIME_BY_EXT = {
+  pdf:'application/pdf', jpg:'image/jpeg', jpeg:'image/jpeg', png:'image/png', webp:'image/webp',
+  doc:'application/msword',
+  docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls:'application/vnd.ms-excel',
+  xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+};
+
+function fileExt(name){ const i = name.lastIndexOf('.'); return i > -1 ? name.slice(i + 1).toLowerCase() : ''; }
+function pickFile(id){
+  const el = document.getElementById(id);
+  return (el && el.files && el.files[0]) ? el.files[0] : null;
+}
+// returns '' if OK, otherwise the message to show
+function validateFile(file){
+  if(!MIME_BY_EXT[fileExt(file.name)]) return 'نوع الملف غير مسموح (المسموح: PDF، صور، Word، Excel)';
+  if(file.size > MAX_FILE_MB * 1024 * 1024) return 'حجم الملف يجب ألا يتجاوز 10 ميغابايت';
+  return '';
+}
+// storage paths must be plain English letters/numbers
+function safeFileName(name){
+  const ext = fileExt(name);
+  const base = (ext ? name.slice(0, name.length - ext.length - 1) : name)
+    .replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'file';
+  return `${Date.now()}_${base}.${ext}`;
+}
+async function uploadFile(bucket, path, file){
+  const { error } = await sb.storage.from(bucket).upload(path, file, {
+    contentType: MIME_BY_EXT[fileExt(file.name)], upsert: false
+  });
+  if(error){ console.error(error); return false; }
+  return true;
+}
+async function listFiles(bucket, folder){
+  const { data, error } = await sb.storage.from(bucket).list(folder, {
+    limit: 100, sortBy: { column: 'created_at', order: 'desc' }
+  });
+  if(error){ console.error(error); return []; }
+  return (data || []).filter(f=>f.id);          // folders have no id
+}
+async function openStoredFile(bucket, path){
+  const w = window.open('', '_blank');          // opened first so phones don't block it
+  const { data, error } = await sb.storage.from(bucket).createSignedUrl(path, 300);
+  if(error || !data){
+    console.error(error);
+    if(w) w.close();
+    alert('تعذّر فتح الملف');
+    return;
+  }
+  if(w) w.location.href = data.signedUrl; else window.location.href = data.signedUrl;
+}
+
+async function uploadClientDoc(clientId, type, file){
+  const err = validateFile(file);
+  if(err){ alert(err); return false; }
+  const ok = await uploadFile(DOC_BUCKET, `${clientId}/${type}/${safeFileName(file.name)}`, file);
+  if(!ok) alert('تعذّر رفع الملف، الرجاء المحاولة مرة أخرى');
+  return ok;
+}
+
+async function removeAllClientDocs(clientId){
+  try{
+    for(const type of ['cr', 'einvoice']){
+      const files = await listFiles(DOC_BUCKET, `${clientId}/${type}`);
+      if(files.length) await sb.storage.from(DOC_BUCKET).remove(files.map(f=>`${clientId}/${type}/${f.name}`));
+    }
+  }catch(e){ console.error(e); }
+}
+
+function docRowHtml(clientId, type, f){
+  const date = f.created_at ? new Date(f.created_at).toLocaleDateString(localeCode()) : '';
+  const label = f.name.replace(/^\d+_/, '');
+  return `<div class="doc-row">
+    <span class="doc-name" translate="no">📄 ${esc(label)} · ${esc(date)}</span>
+    <span class="doc-actions">
+      <button class="oc-btn edit" onclick="viewClientDoc('${clientId}','${type}','${esc(f.name)}')">عرض</button>
+      <button class="oc-btn delete" onclick="deleteClientDoc('${clientId}','${type}','${esc(f.name)}')">حذف</button>
+    </span></div>`;
+}
+
+async function renderClientDocs(clientId){
+  const el = document.getElementById('docs-' + clientId);
+  if(!el) return;
+  el.innerHTML = '<div class="loading-note">جاري التحميل...</div>';
+  const [cr, einv] = await Promise.all([
+    listFiles(DOC_BUCKET, `${clientId}/cr`),
+    listFiles(DOC_BUCKET, `${clientId}/einvoice`)
+  ]);
+  const section = (type, title, uploadLabel, files) => `
+    <div class="docs-section">
+      <div class="docs-title">${title}</div>
+      ${files.length ? files.map(f=>docRowHtml(clientId, type, f)).join('') : '<div class="oc-meta">لا توجد ملفات</div>'}
+      <label class="upload-btn">${uploadLabel}
+        <input type="file" hidden accept="${FILE_ACCEPT}" onchange="uploadFromPanel('${clientId}','${type}',this)">
+      </label>
+    </div>`;
+  el.innerHTML =
+    section('cr', 'السجل التجاري', '+ رفع السجل التجاري', cr) +
+    section('einvoice', 'طلب الفاتورة الإلكترونية', '+ رفع طلب الفاتورة الإلكترونية', einv);
+}
+
+window.toggleClientDocs = async function(clientId){
+  const el = document.getElementById('docs-' + clientId);
+  if(!el) return;
+  if(el.style.display === 'none'){
+    el.style.display = 'block';
+    await renderClientDocs(clientId);
+  } else {
+    el.style.display = 'none';
+  }
+};
+window.uploadFromPanel = async function(clientId, type, input){
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const ok = await uploadClientDoc(clientId, type, file);
+  input.value = '';
+  if(ok) await renderClientDocs(clientId);
+};
+window.viewClientDoc = function(clientId, type, name){
+  openStoredFile(DOC_BUCKET, `${clientId}/${type}/${name}`);
+};
+window.deleteClientDoc = async function(clientId, type, name){
+  if(!confirm('هل أنت متأكد من حذف هذا الملف؟')) return;
+  const { data, error } = await sb.storage.from(DOC_BUCKET).remove([`${clientId}/${type}/${name}`]);
+  if(error || !data || !data.length){
+    console.error(error);
+    alert('تعذّر حذف الملف');
+    return;
+  }
+  await renderClientDocs(clientId);
+};
+
+// ---- e-invoice request template: admin uploads, everybody downloads ----
+async function renderTemplateBox(){
+  const el = document.getElementById('einvTemplateBox');
+  if(!el) return;
+  const files = await listFiles(TEMPLATE_BUCKET, TEMPLATE_FOLDER);
+  const file = files[0];
+  let html = '<div class="docs-title">نموذج طلب الفاتورة الإلكترونية</div>';
+  if(file){
+    html += `<div class="doc-row"><span class="doc-name" translate="no">📄 ${esc(file.name.replace(/^\d+_/, ''))}</span>
+      <span class="doc-actions"><button class="oc-btn edit" onclick="openTemplate('${esc(file.name)}')">تحميل النموذج</button></span></div>`;
+  } else {
+    html += '<div class="oc-meta">لم يتم رفع نموذج بعد</div>';
+  }
+  if(isAdmin()){
+    html += `<label class="upload-btn">رفع / استبدال النموذج
+      <input type="file" hidden accept="${FILE_ACCEPT}" onchange="uploadTemplate(this)"></label>`;
+  }
+  el.innerHTML = html;
+}
+window.openTemplate = function(name){
+  openStoredFile(TEMPLATE_BUCKET, `${TEMPLATE_FOLDER}/${name}`);
+};
+window.uploadTemplate = async function(input){
+  if(!isAdmin()) return;
+  const file = input.files && input.files[0];
+  if(!file) return;
+  const err = validateFile(file);
+  if(err){ alert(err); input.value = ''; return; }
+  const old = await listFiles(TEMPLATE_BUCKET, TEMPLATE_FOLDER);
+  const ok = await uploadFile(TEMPLATE_BUCKET, `${TEMPLATE_FOLDER}/${safeFileName(file.name)}`, file);
+  input.value = '';
+  if(!ok){ alert('تعذّر رفع الملف، الرجاء المحاولة مرة أخرى'); return; }
+  if(old.length) await sb.storage.from(TEMPLATE_BUCKET).remove(old.map(f=>`${TEMPLATE_FOLDER}/${f.name}`));
+  alert('✓ تم رفع النموذج بنجاح');
+  renderTemplateBox();
+};
+
+// ============================================================
+// NEW — redraw when the user changes language (dates, chart, lists)
+// ============================================================
+window.addEventListener('langchange', ()=>{
+  const safe = fn => { try{ fn(); }catch(e){} };
+  safe(()=>{ if(typeof allOrders !== 'undefined' && allOrders.length) applyFiltersAndRender(); });
+  safe(()=>renderOrdersChart());
+  safe(()=>renderClientsList());
+  safe(()=>renderNoticesBox());
+  safe(()=>renderTemplateBox());
+  safe(()=>renderDirectory());
+  safe(()=>populateClientSelect());
+  safe(()=>refreshTargetCard());
+});
