@@ -14,6 +14,7 @@
 <!-- ===================== LOGIN / SIGN UP ===================== -->
 <div id="authScreen" class="auth-screen" style="display:none">
   <div class="auth-box">
+    <div class="lang-row"><select class="lang-select" translate="no" aria-label="Language"><option value="ar">العربية</option><option value="en">English</option><option value="zh">中文</option></select></div>
     <h1 class="brand">نظام المبيعات</h1>
     <div class="auth-tabs">
       <button type="button" class="auth-tab-btn active" data-auth-tab="login">تسجيل الدخول</button>
@@ -45,10 +46,13 @@
 <div id="appScreen" style="display:none">
   <header class="topbar">
     <div>
-      <div class="acc-name" id="accountName"></div>
+      <div class="acc-name" id="accountName" translate="no"></div>
       <div class="acc-role" id="accountRole"></div>
     </div>
-    <button type="button" id="logoutBtn" class="mini-btn">خروج</button>
+    <div class="topbar-actions">
+      <select class="lang-select" translate="no" aria-label="Language"><option value="ar">العربية</option><option value="en">English</option><option value="zh">中文</option></select>
+      <button type="button" id="logoutBtn" class="mini-btn">خروج</button>
+    </div>
   </header>
 
   <nav class="tabs">
@@ -187,6 +191,7 @@
           <select id="paidFilter">
             <option value="">الدفع: الكل</option>
             <option value="yes">تم استلام المبلغ</option>
+            <option value="partial">استُلم جزء من المبلغ</option>
             <option value="no">لم يُستلم المبلغ</option>
           </select>
           <select id="paymentFilter">
@@ -289,6 +294,8 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
 <script src="script.js"></script>
 </body>
 </html>
