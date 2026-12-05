@@ -2064,6 +2064,25 @@ window.uploadTemplate = async function(input){
   alert('✓ تم رفع النموذج بنجاح');
   renderTemplateBox();
 };
+// ============================================================
+// Realtime: refresh open views when data changes
+// ============================================================
+let rtChannel = null;
+function subscribeRealtime(){
+  if(rtChannel) return;
+  rtChannel = sb.channel('app-changes')
+    .on('postgres_changes', {event:'*', schema:'public', table:'orders'},
+        () => { if(currentTab === 'dashboard') loadDashboard(); refreshTargetCard(); updateDashStats(); })
+    .on('postgres_changes', {event:'*', schema:'public', table:'payment_notices'},
+        () => { loadNotices(); if(currentTab === 'dashboard') loadDashboard(); })
+    .on('postgres_changes', {event:'*', schema:'public', table:'clients'},
+        () => { if(currentTab === 'clients') openClientsTab(); })
+    .on('postgres_changes', {event:'*', schema:'public', table:'profiles'},
+        () => { if(currentTab === 'users' && isAdmin()) loadUsers(); })
+    .subscribe();
+}
+let currentTab = 'order';   // add this line, then change showTab() to set currentTab = tab
+// call subscribeRealtime() once, inside handleSignedIn() after loadClients()
 
 // ============================================================
 // NEW — redraw when the user changes language (dates, chart, lists)
